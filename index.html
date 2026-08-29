@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slide Classifier — Teachable Machine</title>
+<style>
+  :root{
+    --void:#0a070d;
+    --panel:#140f1c;
+    --panel-line:#2c2136;
+    --ink:#f5f0fa;
+    --ink-dim:#a99bb8;
+    --violet:#8b5cf6;
+    --violet-deep:#5b2fb8;
+    --pink:#ec4899;
+    --pink-soft:#f9a8d4;
+    --white:#ffffff;
+    --black:#000000;
+    --caution:#f472b6;
+    --caution-bg:#1f0f1a;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    background:var(--void);
+    background-image:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(139,92,246,0.22), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 20%, rgba(236,72,153,0.14), transparent 60%);
+    color:var(--ink);
+    font-family:"Iowan Old Style","Georgia",serif;
+    line-height:1.5;
+  }
+  .mono{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  }
+
+  a{color:var(--pink-soft);}
+
+  header.masthead{
+    border-bottom:1px solid var(--panel-line);
+    padding:2.5rem 1.5rem 2rem;
+  }
+  .masthead-inner{
+    max-width:760px;
+    margin:0 auto;
+  }
+  .eyebrow{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.72rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--pink-soft);
+    display:flex;
+    align-items:center;
+    gap:0.6rem;
+  }
+  .eyebrow::before{
+    content:"";
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:var(--violet);
+    box-shadow:0 0 10px 1px var(--violet);
+    display:inline-block;
+  }
+  h1{
+    font-size:clamp(1.8rem, 4vw, 2.5rem);
+    font-weight:600;
+    margin:0.7rem 0 0.9rem;
+    letter-spacing:-0.01em;
+    color:var(--white);
+    background:linear-gradient(90deg, var(--white) 40%, var(--pink-soft));
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
+  .haiku{
+    font-style:italic;
+    color:var(--ink-dim);
+    font-size:1.02rem;
+    margin:0 0 1rem;
+    max-width:22ch;
+  }
+  .lede{
+    font-size:1.02rem;
+    color:#cabfd6;
+    max-width:62ch;
+  }
+  .lede .accent{
+    color:var(--pink);
+    font-weight:600;
+  }
+
+  main{
+    max-width:760px;
+    margin:0 auto;
+    padding:2.5rem 1.5rem 4rem;
+  }
+
+  section{
+    margin-bottom:2.5rem;
+  }
+  .section-label{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.7rem;
+    letter-spacing:0.13em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    border-bottom:1px solid var(--panel-line);
+    padding-bottom:0.5rem;
+    margin-bottom:1.1rem;
+    display:flex;
+    justify-content:space-between;
+  }
+
+  /* Upload block */
+  .slide-stage{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:4px;
+    padding:1.5rem;
+    display:grid;
+    grid-template-columns:200px 1fr;
+    gap:1.5rem;
+    align-items:start;
+    box-shadow:0 0 0 1px rgba(139,92,246,0.06), 0 20px 60px -30px rgba(139,92,246,0.5);
+  }
+  @media (max-width:560px){
+    .slide-stage{grid-template-columns:1fr;}
+  }
+  .preview-frame{
+    width:200px;
+    height:200px;
+    background:var(--black);
+    border:1px solid var(--panel-line);
+    border-radius:3px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    position:relative;
+  }
+  .preview-frame img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:none;
+  }
+  .preview-frame .placeholder{
+    color:#5f5270;
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.68rem;
+    text-align:center;
+    padding:0 1rem;
+    letter-spacing:0.03em;
+  }
+  .preview-frame .crosshair{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    opacity:0.4;
+  }
+  .preview-frame .crosshair::before,
+  .preview-frame .crosshair::after{
+    content:"";
+    position:absolute;
+    background:var(--violet);
+  }
+  .preview-frame .crosshair::before{
+    left:0; right:0; top:50%; height:1px;
+  }
+  .preview-frame .crosshair::after{
+    top:0; bottom:0; left:50%; width:1px;
+  }
+
+  .upload-controls{
+    display:flex;
+    flex-direction:column;
+    gap:0.9rem;
+  }
+  .upload-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:0.6rem;
+    align-items:center;
+  }
+  input[type="file"]{
+    display:none;
+  }
+  .btn{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.76rem;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    padding:0.65rem 1.1rem;
+    border-radius:3px;
+    border:1px solid transparent;
+    background:linear-gradient(135deg, var(--violet), var(--pink));
+    color:var(--white);
+    cursor:pointer;
+    transition:filter 0.15s ease, transform 0.15s ease;
+  }
+  .btn:hover:not(:disabled){
+    filter:brightness(1.15);
+    transform:translateY(-1px);
+  }
+  .btn:disabled{
+    opacity:0.35;
+    cursor:not-allowed;
+    filter:none;
+    transform:none;
+  }
+  .btn.secondary{
+    background:transparent;
+    color:var(--pink-soft);
+    border:1px solid var(--violet-deep);
+  }
+  .btn.secondary:hover:not(:disabled){
+    background:rgba(139,92,246,0.12);
+    filter:none;
+    transform:none;
+  }
+  .file-name{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.72rem;
+    color:var(--ink-dim);
+    word-break:break-all;
+  }
+  .status-line{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.76rem;
+    color:var(--pink-soft);
+    min-height:1.2em;
+  }
+  .status-line.error{
+    color:#ff6b8a;
+  }
+
+  /* Results */
+  .results-panel{
+    background:var(--black);
+    border:1px solid var(--panel-line);
+    border-radius:4px;
+    padding:1.5rem;
+    color:var(--ink);
+  }
+  .result-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:0.55rem 0;
+    border-bottom:1px solid rgba(245,240,250,0.08);
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.82rem;
+  }
+  .result-row:last-child{border-bottom:none;}
+  .result-row .label{
+    letter-spacing:0.02em;
+    color:var(--ink-dim);
+  }
+  .result-row .bar-track{
+    flex:1;
+    height:5px;
+    background:rgba(245,240,250,0.08);
+    margin:0 1rem;
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .result-row .bar-fill{
+    height:100%;
+    background:linear-gradient(90deg, var(--violet-deep), var(--violet));
+    width:0%;
+    transition:width 0.25s ease;
+  }
+  .result-row.top .label{color:var(--white); font-weight:600;}
+  .result-row.top .bar-fill{background:linear-gradient(90deg, var(--violet), var(--pink));}
+  .result-row .value{
+    min-width:3.5ch;
+    text-align:right;
+    color:var(--ink);
+  }
+  .results-empty{
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.8rem;
+    color:#6e6280;
+  }
+
+  /* Notice blocks */
+  .notice{
+    border:1px solid var(--pink);
+    background:var(--caution-bg);
+    border-radius:4px;
+    padding:1.2rem 1.3rem;
+    font-size:0.92rem;
+    color:#f0d9e6;
+  }
+  .notice strong{
+    display:block;
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.72rem;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--caution);
+    margin-bottom:0.5rem;
+  }
+  .notice p{margin:0.4rem 0;}
+
+  footer{
+    border-top:1px solid var(--panel-line);
+    padding:1.5rem;
+    text-align:center;
+  }
+  footer p{
+    max-width:640px;
+    margin:0 auto;
+    font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+    font-size:0.7rem;
+    color:#6e6280;
+    letter-spacing:0.02em;
+  }
+/* Diagnosis */
+.diagnosis-panel{
+  background:linear-gradient(
+    135deg,
+    rgba(91,47,184,0.18),
+    rgba(236,72,153,0.10)
+  );
+  border:1px solid var(--violet);
+  border-radius:4px;
+  padding:1.5rem;
+  text-align:center;
+  box-shadow:
+    0 0 0 1px rgba(139,92,246,0.08),
+    0 15px 40px -25px rgba(139,92,246,0.6);
+}
+
+.diagnosis-label{
+  font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  font-size:0.68rem;
+  letter-spacing:0.15em;
+  color:var(--pink-soft);
+  margin-bottom:0.6rem;
+}
+
+.diagnosis-value{
+  font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  font-size:clamp(1.25rem, 4vw, 1.8rem);
+  font-weight:700;
+  letter-spacing:0.04em;
+  color:var(--white);
+  text-transform:uppercase;
+}
+
+.diagnosis-confidence{
+  margin-top:0.5rem;
+  font-family:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;
+  font-size:0.72rem;
+  color:var(--ink-dim);
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="eyebrow">Image classification · Teachable Machine</div>
+    <h1>A second pair of eyes on a tissue slide</h1>
+    <p class="haiku">— strictly for learning.</p>
+    <p class="lede">Upload a histopathology image of breast tissue and a Teachable Machine model will sort it into the categories it was trained on, with a confidence score for each. <span class="accent">Treat the output as a classroom exercise, not a clinical result.</span></p>
+  </div>
+</header>
+
+<main>
+
+  <section>
+    <div class="section-label"><span>01 · Slide input</span><span id="modelStateLabel">model not loaded</span></div>
+    <div class="slide-stage">
+      <div class="preview-frame">
+        <div class="crosshair"></div>
+        <img id="previewImg" alt="Uploaded slide preview">
+        <div class="placeholder" id="previewPlaceholder">NO SLIDE<br>LOADED</div>
+      </div>
+      <div class="upload-controls">
+        <div class="upload-row">
+          <label class="btn" for="fileInput">Choose slide image</label>
+          <input type="file" id="fileInput" accept="image/*">
+          <button class="btn secondary" id="classifyBtn" disabled>Run classifier</button>
+        </div>
+        <div class="file-name" id="fileName">No file selected.</div>
+        <div class="status-line" id="statusLine">Loading model…</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-label"><span>02 · Model output</span><span id="resultTimestamp"></span></div>
+    <div class="results-panel" id="resultsPanel">
+      <div class="results-empty" id="resultsEmpty">Model ready. Upload a slide to continue.<br>Results will appear here after you upload a slide and run the classifier.</div>
+      <div id="resultsList" style="display:none;"></div>
+    </div>
+  </section>
+<!-- Diagnosis -->
+<section>
+  <div class="section-label">
+    <span>03 · Diagnosis</span>
+    <span>highest-confidence class</span>
+  </div>
+
+  <div class="diagnosis-panel" id="diagnosisPanel">
+    <div class="diagnosis-label">DIAGNOSIS</div>
+    <div class="diagnosis-value" id="diagnosisValue">
+      Awaiting classification
+    </div>
+    <div class="diagnosis-confidence" id="diagnosisConfidence"></div>
+  </div>
+</section>
+  <section>
+    <div class="notice">
+      <strong>This is not a diagnosis</strong>
+      <p>The model behind this page was built with Teachable Machine, a tool intended for prototyping and education, and has not been validated as a medical device or reviewed by any regulatory body. Its output is a statistical guess based on limited training images — it can be confidently wrong, especially on slides unlike anything it was trained on.</p>
+      <p>Never use it to make, delay, confirm, or rule out a medical decision. Any real tissue sample should be read by a qualified pathologist, and any health concern should go to a licensed clinician.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Model source: teachablemachine.withgoogle.com — loaded at runtime. Your uploaded image is processed in your own browser's memory and is not sent to any server other than the one hosting the model files.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script>
+(function(){
+  const URL_BASE = "https://teachablemachine.withgoogle.com/models/H1_bZsq11/";
+
+  // Maps raw Teachable Machine class names to the display labels requested.
+  // Matching is case-insensitive and tolerant of extra whitespace/punctuation.
+  const LABEL_MAP = [
+    { match: /benign/i, display: "Benign" },
+    { match: /normal/i, display: "Normal" },
+    { match: /carcinoma[\s_-]*in[\s_-]*situ|\bcis\b/i, display: "Carcinoma-in-situ" },
+    { match: /invasive/i, display: "Invasive Carcinoma" }
+  ];
+
+  function displayLabel(rawLabel){
+    for (const entry of LABEL_MAP){
+      if (entry.match.test(rawLabel)) return entry.display;
+    }
+    return rawLabel; // fall back to whatever the model actually returned
+  }
+
+  let model, maxPredictions;
+
+  const fileInput = document.getElementById("fileInput");
+  const classifyBtn = document.getElementById("classifyBtn");
+  const fileNameEl = document.getElementById("fileName");
+  const statusLine = document.getElementById("statusLine");
+  const modelStateLabel = document.getElementById("modelStateLabel");
+  const previewImg = document.getElementById("previewImg");
+  const previewPlaceholder = document.getElementById("previewPlaceholder");
+  const resultsEmpty = document.getElementById("resultsEmpty");
+  const resultsList = document.getElementById("resultsList");
+  const resultTimestamp = document.getElementById("resultTimestamp");
+  const diagnosisValue = document.getElementById("diagnosisValue");
+  const diagnosisConfidence = document.getElementById("diagnosisConfidence");
+
+  let currentImage = null;
+
+  function setStatus(msg, isError){
+    statusLine.textContent = msg;
+    statusLine.classList.toggle("error", !!isError);
+  }
+
+  async function loadModel(){
+    try{
+      const modelURL = URL_BASE + "model.json";
+      const metadataURL = URL_BASE + "metadata.json";
+      model = await tmImage.load(modelURL, metadataURL);
+      maxPredictions = model.getTotalClasses();
+      modelStateLabel.textContent = "model ready";
+      setStatus("Model ready. Choose a slide image to begin.");
+    }catch(err){
+      modelStateLabel.textContent = "model failed to load";
+      setStatus("Could not load the model. Check your connection and reload the page.", true);
+      console.error(err);
+    }
+  }
+
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    fileNameEl.textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onload = () => {
+        currentImage = img;
+        previewImg.src = evt.target.result;
+        previewImg.style.display = "block";
+        previewPlaceholder.style.display = "none";
+        classifyBtn.disabled = !model;
+        setStatus(model ? "Slide loaded. Run the classifier when ready." : "Slide loaded. Waiting for model…");
+        resultsEmpty.textContent = "Slide loaded. Run the classifier to see results.";
+        resultsEmpty.style.display = "block";
+        resultsList.style.display = "none";
+        resultTimestamp.textContent = "";
+      };
+      img.onerror = () => setStatus("That file couldn't be read as an image.", true);
+      img.src = evt.target.result;
+    };
+    reader.onerror = () => setStatus("Couldn't read that file.", true);
+    reader.readAsDataURL(file);
+  });
+
+  classifyBtn.addEventListener("click", async () => {
+    if (!model || !currentImage) return;
+    classifyBtn.disabled = true;
+    setStatus("Running classifier…");
+    try{
+      const prediction = await model.predict(currentImage);
+      renderResults(prediction);
+      const now = new Date();
+      resultTimestamp.textContent = now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+      setStatus("Done. Upload another slide to run again.");
+    }catch(err){
+      setStatus("Classification failed. Try a different image.", true);
+      console.error(err);
+    }finally{
+      classifyBtn.disabled = false;
+    }
+  });
+
+  function renderResults(prediction){
+  const sorted = prediction
+    .slice()
+    .sort((a,b) => b.probability - a.probability);
+
+  resultsList.innerHTML = "";
+
+  sorted.forEach((p, idx) => {
+    const pct = (p.probability * 100).toFixed(1);
+
+    const row = document.createElement("div");
+    row.className = "result-row" + (idx === 0 ? " top" : "");
+
+    row.innerHTML =
+      '<span class="label">' + displayLabel(p.className) + '</span>' +
+      '<span class="bar-track">' +
+        '<span class="bar-fill" style="width:' + pct + '%"></span>' +
+      '</span>' +
+      '<span class="value">' + pct + '%</span>';
+
+    resultsList.appendChild(row);
+  });
+
+  resultsEmpty.style.display = "none";
+  resultsList.style.display = "block";
+
+  // -----------------------------------------
+// DIAGNOSIS — use the highest probability
+// -----------------------------------------
+const highest = sorted[0];
+
+if (highest) {
+  const rawLabel = highest.className.trim();
+  const confidence = (highest.probability * 100).toFixed(1);
+
+  let diagnosis = "CARCINOMA-IN-SITU";
+
+  if (/invasive/i.test(rawLabel)) {
+    diagnosis = "INVASIVE CARCINOMA";
+  }
+  else if (/benign/i.test(rawLabel)) {
+    diagnosis = "BENIGN";
+  }
+  else if (/normal/i.test(rawLabel)) {
+    diagnosis = "NORMAL";
+  }
+
+  diagnosisValue.textContent = diagnosis;
+  diagnosisConfidence.textContent =
+    "Highest model confidence: " + confidence + "%";
+}
+}
+
+  loadModel();
+})();
+</script>
+
+</body>
+</html>
